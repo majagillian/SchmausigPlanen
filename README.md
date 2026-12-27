@@ -2,7 +2,7 @@
 
 Web-App, mit der Freunde das Essen für ein gemeinsames Event planen und die Besorgungen fair aufteilen.
 
-**Stand: Phase 4, MVP mit Supabase.** Der klickbare Prototyp mit Beispieldaten steckt im ersten Commit.
+**Stand: Phase 5, MVP mit Supabase und automatischen Tests.** Der klickbare Prototyp mit Beispieldaten steckt im ersten Commit.
 
 ## Starten
 
@@ -18,7 +18,7 @@ npm run dev
 | Befehl | Wirkung |
 |---|---|
 | `npm run dev` | Startet die App zum Entwickeln |
-| `npm test` | Prüft Mengen und Limit |
+| `npm test` | Prüft Mengen, Limit, Doppelbelegung, Beitritt, Freigabe und Zugriffsrechte |
 | `npm run build` | Erstellt die fertige App im Ordner `dist` |
 
 ## Supabase einrichten
@@ -67,6 +67,6 @@ src/
     supabase.js            Verbindung zu Supabase
     speicher.svelte.js     lädt Daten und führt alle Aktionen aus
 supabase/migrations/       Tabellen, Zugriffsregeln und Funktionen
-tests/                     automatische Tests
+tests/                     automatische Tests, laufen ohne Verbindung zu Supabase
 .github/workflows/         Veröffentlichung auf GitHub Pages
 ```

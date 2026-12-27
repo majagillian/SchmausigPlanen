@@ -1,6 +1,6 @@
 {
   "name": "schmausigplanen",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "scripts": {
     "test": "vitest run",
     "dev": "vite",
@@ -8,6 +8,7 @@
     "vorschau": "vite preview"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "svelte": "^5.63.0",
     "vite": "^8.4.6",
@@ -16,6 +17,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@supabase/supabase-js": "^2.121.0"
+    "@supabase/auth-js": "^2.121.0",
+    "@supabase/postgrest-js": "^2.121.0"
   }
 }
