@@ -6,6 +6,10 @@
   let { event, position: p, bearbeiten, zuweisen } = $props();
   const meine = $derived(p.verantwortlich === s.ich);
   const kritisch = $derived(p.allergene.filter((a) => event.allergien.some((x) => x.name === a)));
+  // Zeigt nur, was sich wirklich geändert hat
+  const vorher = $derived(
+    [p.vorherName !== p.name && p.vorherName, (p.vorherMenge !== p.menge || p.vorherEinheit !== p.einheit) && mengeText(p.vorherMenge, p.vorherEinheit)].filter(Boolean).join(', ')
+  );
   const kennzeichen = { vegan: 'Vegan', vegetarisch: 'Vegetarisch', fleisch: 'Mit Fleisch', fisch: 'Mit Fisch' };
 </script>
 
@@ -31,7 +35,9 @@
     <p class="marke"><Symbol name="warnung" groesse={18} />Allergie in der Runde: {kritisch.join(', ')}</p>
   {/if}
   {#if p.mengeNeu && meine}<p class="marke"><Symbol name="info" groesse={18} />Die Position wurde geändert, bitte prüfen.</p>{/if}
-  {#if p.spaeterGeaendert}<p class="marke"><Symbol name="info" groesse={18} />Nach der Freigabe geändert</p>{/if}
+  {#if p.geaendertVon}
+    <p class="marke"><Symbol name="stift" groesse={18} /><span>{p.spaeterGeaendert ? 'Nach der Freigabe geändert' : 'Geändert'} von {p.geaendertVon === s.ich ? 'dir' : person(p.geaendertVon).name}{vorher ? `, vorher: ${vorher}` : ''}</span></p>
+  {:else if p.spaeterGeaendert}<p class="marke"><Symbol name="info" groesse={18} />Nach der Freigabe geändert</p>{/if}
 
   {#if event.status === 'verteilung'}
     <div class="fuss">

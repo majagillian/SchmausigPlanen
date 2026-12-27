@@ -4,7 +4,7 @@
   import Eingabefeld from './Eingabefeld.svelte';
   import Chips from './Chips.svelte';
   import { ALLERGIEN, kategorienFuer } from '../logik/richtwerte.js';
-  import { positionLoeschen, positionSpeichern } from '../daten/speicher.svelte.js';
+  import { darfLoeschen, positionLoeschen, positionSpeichern } from '../daten/speicher.svelte.js';
 
   let { event, position = null, schliessen } = $props();
   // Große Grammzahlen als Kilogramm anbieten
@@ -67,7 +67,7 @@
       <Chips titel="Was ist enthalten?" optionen={ALLERGIEN.map((a) => ({ id: a, name: a }))} bind:wert={allergene} />
     </details>
     <button class="knopf breit">Speichern</button>
-    {#if position}
+    {#if position && darfLoeschen(event, position)}
       <button type="button" class="knopf schlicht breit" onclick={async () => (await positionLoeschen(position)) && schliessen()}>Position löschen</button>
     {/if}
   </form>

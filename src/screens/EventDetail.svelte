@@ -137,7 +137,7 @@
         </div>
       {:else if event.status === 'freigabe' && !hatFreigegeben(event.id)}
         <div class="aktionsleiste">
-          <p>Passt die Liste für dich? Du kannst vorher noch etwas ergänzen.</p>
+          <p>Passt die Liste für dich? Du kannst vorher noch etwas ergänzen oder ändern.</p>
           <button class="knopf" onclick={async () => (await freigeben(event)) && scrollTo(0, 0)}><Symbol name="haken" />Liste freigeben</button>
         </div>
       {:else if event.status === 'verteilung' && liste.length}

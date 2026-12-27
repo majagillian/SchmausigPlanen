@@ -25,7 +25,7 @@ npm run dev
 
 Das Projekt ist schon eingerichtet: Die Schritte 1 und 2 sind erledigt. Sie sind nur nötig, wenn du ein neues Projekt anlegst.
 
-1. **Tabellen anlegen:** Öffne in Supabase den SQL Editor, füge den Inhalt von `supabase/migrations/20261227204555_grundschema.sql` ein und führe ihn einmal aus.
+1. **Tabellen anlegen:** Öffne in Supabase den SQL Editor, füge nacheinander den Inhalt der Dateien aus `supabase/migrations/` ein und führe jede einmal aus, die älteste zuerst.
 2. **Schlüssel eintragen:** Kopiere den *publishable key* in `src/daten/konfiguration.js`. Der *secret key* gehört niemals in dieses Projekt.
 3. **Registrierung abschalten:** Verbiete in den Einstellungen unter Authentication neue Registrierungen. Sonst kann sich jeder selbst ein Konto anlegen.
 4. **Konten anlegen:** Lege unter Authentication > Users jede Person als `benutzername@schmausigplanen.invalid` mit eigenem Startpasswort an, zum Beispiel `lena@schmausigplanen.invalid`. Lass „Auto Confirm User“ eingeschaltet. In der App reicht dann `lena`. Bei der ersten Anmeldung wählt jede Person Namen und Passwort selbst.

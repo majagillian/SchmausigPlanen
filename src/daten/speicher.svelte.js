@@ -69,6 +69,7 @@ export async function datenLaden() {
       id: p.id, eventId: p.event_id, name: p.name, kategorie: p.kategorie, menge: Number(p.menge), einheit: p.einheit, kennzeichen: p.kennzeichen,
       allergene: p.allergene, hinweis: p.hinweis, erstelltVon: p.erstellt_von, verantwortlich: p.verantwortlich, besorgt: p.besorgt,
       mengeNeu: p.menge_neu, spaeterGeaendert: p.spaeter_geaendert,
+      geaendertVon: p.geaendert_von, vorherName: p.vorher_name, vorherMenge: Number(p.vorher_menge), vorherEinheit: p.vorher_einheit,
     }));
     s.freigaben = freigaben.map(paar);
     s.erinnerungen = erinnerungen.map(paar);
@@ -155,11 +156,14 @@ export function darfErgaenzen(event) {
   // Raclette und Grillen: nach der Freigabe ändert nur noch der Organisator
   return brauchtFreigabe(event.essensart) ? event.status === 'freigabe' : true;
 }
+// Ändern dürfen alle, solange die Liste offen ist und niemand anderes die Position übernommen hat
 export function darfBearbeiten(event, position) {
   if (istOrganisator(event)) return true;
   const fremdVergeben = position.verantwortlich && position.verantwortlich !== s.ich;
-  return position.erstelltVon === s.ich && !fremdVergeben && darfErgaenzen(event);
+  return !fremdVergeben && darfErgaenzen(event);
 }
+// Löschen nur der Organisator oder wer die Position ergänzt hat
+export const darfLoeschen = (event, position) => istOrganisator(event) || (position.erstelltVon === s.ich && darfBearbeiten(event, position));
 
 // ---------- Konto ----------
 // Gibt bei Erfolg '' zurück, sonst den Fehlertext

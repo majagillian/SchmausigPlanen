@@ -182,6 +182,60 @@ describe('Freigabe', () => {
   it('beim Büffet ist sie nicht nötig', async () => expect(await status(await bueffet())).toBe('verteilung'));
 });
 
+describe('Positionen gemeinsam bearbeiten', () => {
+  const aendern = (name, p, mehr = {}) =>
+    d.rpc(name, 'position_speichern', { p_event: p.event_id, p_position: p.id, p_name: p.name, p_kategorie: p.kategorie, p_menge: p.menge, p_einheit: p.einheit, p_kennzeichen: p.kennzeichen, p_allergene: p.allergene, ...mehr });
+
+  it('Raclette: Teilnehmer ändern Name und Menge nur während der Freigabe', async () => {
+    const event = await speichern('lena', angaben());
+    await beitreten(event, 'tom');
+    const [position] = await liste(event);
+    await expect(aendern('tom', position, { p_menge: 2000 })).rejects.toThrow('noch im Entwurf');
+    await d.rpc('lena', 'freigabe_starten', { p_event: event });
+    await aendern('tom', position, { p_menge: 2000, p_name: 'Raclettekäse am Stück' });
+    expect((await liste(event))[0]).toMatchObject({
+      name: 'Raclettekäse am Stück', menge: '2000', manuell: true, geaendert_von: PERSON.tom, vorher_name: 'Raclettekäse', vorher_menge: position.menge,
+    });
+    expect(await d.anzahl('lena', 'freigaben')).toBe(1); // erteilte Freigaben bleiben
+    await d.rpc('tom', 'liste_freigeben', { p_event: event });
+    await expect(aendern('tom', position, { p_menge: 1 })).rejects.toThrow('Die Liste ist freigegeben');
+    await aendern('lena', position, { p_menge: 1500 });
+  });
+
+  it('Büffet: übernommene Positionen ändern nur diese Person und der Organisator', async () => {
+    const event = await bueffet('tom', 'anna');
+    const [position] = await liste(event);
+    await aendern('anna', position, { p_menge: 700 });
+    await nehmen('tom', position);
+    await expect(aendern('anna', position, { p_menge: 800 })).rejects.toThrow('jemand anderes übernommen');
+    await aendern('tom', position, { p_menge: 900 });
+    await aendern('lena', position, { p_menge: 1000 });
+    expect((await liste(event))[0]).toMatchObject({ menge: '1000', menge_neu: true });
+  });
+
+  it('Speichern ohne Änderung markiert nichts', async () => {
+    const event = await bueffet('tom');
+    const [position] = await liste(event);
+    await aendern('tom', position);
+    expect((await liste(event))[0]).toMatchObject({ manuell: false, geaendert_von: null });
+  });
+
+  it('Löschen bleibt beim Organisator und bei der Person, die ergänzt hat', async () => {
+    const event = await bueffet('tom', 'anna');
+    const [position] = await liste(event);
+    await expect(d.rpc('tom', 'position_loeschen', { p_position: position.id })).rejects.toThrow('selbst ergänzt');
+    await aendern('tom', { ...position, id: null }, { p_name: 'Eigenes' });
+    const eigene = (await liste(event)).find((p) => p.name === 'Eigenes');
+    await expect(d.rpc('anna', 'position_loeschen', { p_position: eigene.id })).rejects.toThrow('selbst ergänzt');
+    await d.rpc('tom', 'position_loeschen', { p_position: eigene.id });
+  });
+
+  it('Fremde können nichts ändern', async () => {
+    const event = await bueffet();
+    await expect(aendern('jonas', (await liste(event))[0], { p_menge: 1 })).rejects.toThrow('nicht verfügbar');
+  });
+});
+
 describe('Limit und Doppelbelegung', () => {
   it('eine Position hat höchstens eine verantwortliche Person', async () => {
     const event = await bueffet('tom', 'anna');
