@@ -1,0 +1,94 @@
+/* Schriften liegen lokal, es werden keine fremden Server angefragt */
+@font-face { font-family: 'Fredoka'; font-weight: 500; font-display: swap; src: url('./schriften/fredoka-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka'; font-weight: 600; font-display: swap; src: url('./schriften/fredoka-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Open Sans'; font-weight: 400; font-display: swap; src: url('./schriften/open-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Open Sans'; font-weight: 600; font-display: swap; src: url('./schriften/open-sans-latin-600-normal.woff2') format('woff2'); }
+
+/* Farben und Maße: hier zentral ändern */
+:root {
+  color-scheme: light;
+  --primaer: #9a3412;
+  --primaer-dunkel: #7c2d12;
+  --primaer-hell: #fbeee7;
+  --sekundaer: #78716c; /* nur auf Weiß oder Hintergrund, sonst zu wenig Kontrast */
+  --akzent: #65a30d; /* nur für Flächen und Symbole, nie für kleinen Text */
+  --akzent-hell: #eff6e2;
+  --hintergrund: #fafaf9;
+  --text: #292524;
+  --linie: #e7e5e4;
+  --linie-feld: #8c857f;
+  --leiste: 68px; /* Höhe der Tab-Leiste */
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding: 80px 0 170px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--hintergrund); color: var(--text); font: 16px/1.55 'Open Sans', system-ui, sans-serif; overflow-wrap: break-word; }
+h1, h2, h3 { font-family: 'Fredoka', 'Open Sans', sans-serif; font-weight: 600; line-height: 1.2; margin: 0; text-wrap: balance; }
+h1 { font-size: 1.85rem; }
+h1:focus { outline: none; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1.1rem; font-weight: 500; }
+p { margin: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+a { color: var(--primaer); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+
+.leise { color: var(--sekundaer); }
+.stapel { display: grid; gap: 16px; align-content: start; }
+.stapel.eng { gap: 8px; }
+.stapel.weit { gap: 28px; }
+.reihe { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.reihe.zwischen { justify-content: space-between; }
+.karte { background: #fff; border: 1px solid var(--linie); border-radius: 18px; padding: 18px; }
+.nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Knöpfe: mindestens 48 px hoch */
+.knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 20px;
+  border: 2px solid var(--primaer); border-radius: 14px; background: var(--primaer); color: #fff; font-weight: 600; line-height: 1.25; text-decoration: none; text-align: center;
+}
+.knopf:hover { background: var(--primaer-dunkel); border-color: var(--primaer-dunkel); }
+.knopf.zweit { background: #fff; color: var(--primaer); }
+.knopf.zweit:hover { background: var(--primaer-hell); }
+.knopf.schlicht { background: none; border-color: transparent; color: var(--primaer); padding-inline: 10px; }
+.knopf.schlicht:hover { background: var(--primaer-hell); }
+.knopf.klein { padding: 8px 14px; min-height: 44px; }
+.knopf.breit { width: 100%; }
+
+/* Formularfelder */
+.feld { display: grid; gap: 6px; }
+.feld > label, .feldname, legend { font-weight: 600; }
+.feld input, .feld select { width: 100%; min-height: 50px; padding: 10px 14px; border: 1px solid var(--linie-feld); border-radius: 12px; background: #fff; }
+.feld input[aria-invalid='true'] { border: 2px solid var(--primaer); }
+.feldfehler { display: flex; gap: 6px; color: var(--primaer); font-weight: 600; }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
+legend { padding: 0; margin-bottom: 10px; }
+
+/* Auswahl-Chips: echte Kästchen, daher per Tastatur und Screenreader bedienbar */
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 8px 16px; border: 1px solid var(--linie-feld); border-radius: 14px; background: #fff; cursor: pointer; }
+.chip input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.chip .haken { display: none; }
+.chip:has(:checked) { background: var(--primaer-hell); border-color: var(--primaer); box-shadow: inset 0 0 0 1px var(--primaer); font-weight: 600; }
+.chip:has(:checked) .haken { display: inline-flex; color: var(--primaer); }
+.chip:has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
+
+/* Hinweis-Kasten */
+.hinweis { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--primaer-hell); }
+.hinweis > svg { margin-top: 2px; color: var(--primaer); }
+.hinweis .inhalt { display: grid; gap: 10px; justify-items: start; flex: 1; }
+
+/* Wichtige Aktionen kleben unten in der Daumenzone */
+.aktionsleiste {
+  position: sticky; bottom: calc(var(--leiste) + 8px); z-index: 5; display: grid; gap: 10px; padding: 14px 16px;
+  background: #fff; border: 1px solid var(--linie); border-radius: 18px; box-shadow: 0 6px 24px rgb(41 37 36 / 0.14);
+}
+@media (min-width: 700px) {
+  .aktionsleiste { bottom: 16px; }
+  h1 { font-size: 2.2rem; }
+}
+/* Handy im Querformat: nichts überdecken */
+@media (max-height: 480px) { .aktionsleiste { position: static; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
