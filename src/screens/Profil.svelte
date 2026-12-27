@@ -52,7 +52,7 @@
   <section class="stapel eng">
     <h2>Konto</h2>
     <div class="karte stapel">
-      <p><span class="leise">Angemeldet als</span><br /><strong>{s.email}</strong></p>
+      <p><span class="leise">Angemeldet als</span><br /><strong>{s.benutzername}</strong></p>
       <div class="reihe">
         <button class="knopf zweit" onclick={() => (s.passwortAendern = true)}>Passwort ändern</button>
         <button class="knopf zweit" onclick={abmelden}>Abmelden</button>

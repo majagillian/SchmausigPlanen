@@ -1,6 +1,7 @@
 // Zentraler Speicher der App: lädt Daten aus Supabase und führt alle Aktionen aus.
 // Die Regeln (Limit, Doppelbelegung, Freigabe) prüft die Datenbank, siehe supabase/migrations.
 import { eingerichtet, supabase } from './supabase.js';
+import { alsAdresse, alsBenutzername } from '../logik/benutzer.js';
 import { vorschlaege } from '../logik/mengen.js';
 import { limitFuer } from '../logik/limit.js';
 import { brauchtFreigabe } from '../logik/richtwerte.js';
@@ -10,7 +11,7 @@ const leereDaten = () => ({ personen: [], events: [], mitglieder: [], positionen
 export const s = $state({
   ...leereDaten(),
   ich: null, // Kennung der angemeldeten Person
-  email: '',
+  benutzername: '',
   meldung: null, // { text, art: 'ok' | 'fehler' }
   stand: 'start', // start | abgemeldet | laden | bereit | fehler
   beschaeftigt: false, // gerade läuft eine Aktion
@@ -96,7 +97,7 @@ export function starten() {
   supabase.auth.onAuthStateChange((_, sitzung) => {
     const id = sitzung?.user?.id ?? null;
     if (id && id === s.ich) return;
-    Object.assign(s, leereDaten(), { ich: id, email: sitzung?.user?.email ?? '', stand: id ? 'laden' : 'abgemeldet', passwortAendern: false });
+    Object.assign(s, leereDaten(), { ich: id, benutzername: alsBenutzername(sitzung?.user?.email ?? ''), stand: id ? 'laden' : 'abgemeldet', passwortAendern: false });
     // Supabase wartet auf diese Funktion, deshalb das Laden erst danach starten
     if (id) setTimeout(datenLaden);
   });
@@ -162,11 +163,11 @@ export function darfBearbeiten(event, position) {
 
 // ---------- Konto ----------
 // Gibt bei Erfolg '' zurück, sonst den Fehlertext
-export async function anmelden(email, passwort) {
+export async function anmelden(benutzername, passwort) {
   if (!eingerichtet) return 'Die App ist noch nicht mit der Datenbank verbunden.';
-  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: passwort });
+  const { error } = await supabase.auth.signInWithPassword({ email: alsAdresse(benutzername), password: passwort });
   if (!error) return '';
-  if (error.code === 'invalid_credentials') return 'E-Mail-Adresse oder Passwort stimmt nicht. Prüfe beides und versuche es noch einmal.';
+  if (error.code === 'invalid_credentials') return 'Benutzername oder Passwort stimmt nicht. Prüfe beides und versuche es noch einmal.';
   if (error.status === 429) return 'Zu viele Versuche. Warte ein paar Minuten und versuche es dann noch einmal.';
   if (error.code === 'email_not_confirmed') return 'Dieses Konto ist noch nicht bestätigt. Sag der Person Bescheid, die es angelegt hat.';
   return fehlerText(error);

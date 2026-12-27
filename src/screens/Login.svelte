@@ -3,7 +3,7 @@
   import Symbol from '../komponenten/Symbol.svelte';
   import { anmelden } from '../daten/speicher.svelte.js';
   let { einladung = false } = $props();
-  let email = $state('');
+  let benutzername = $state('');
   let passwort = $state('');
   let fehler = $state('');
   let laeuft = $state(false);
@@ -12,12 +12,12 @@
     e.preventDefault();
     if (laeuft) return;
     fehler = '';
-    if (!email.trim() || !passwort) {
-      fehler = 'Es fehlt etwas. Trage E-Mail-Adresse und Passwort ein.';
+    if (!benutzername.trim() || !passwort) {
+      fehler = 'Es fehlt etwas. Trage Benutzername und Passwort ein.';
       return;
     }
     laeuft = true;
-    fehler = await anmelden(email, passwort);
+    fehler = await anmelden(benutzername, passwort);
     laeuft = false;
   }
 </script>
@@ -30,7 +30,7 @@
   </div>
   <form class="karte stapel" onsubmit={absenden} novalidate>
     {#if fehler}<p class="hinweis" role="alert"><Symbol name="warnung" /><span>{fehler}</span></p>{/if}
-    <Eingabefeld name="E-Mail-Adresse" typ="email" bind:wert={email} autocomplete="username" autocapitalize="none" />
+    <Eingabefeld name="Benutzername" bind:wert={benutzername} autocomplete="username" autocapitalize="none" spellcheck="false" />
     <Eingabefeld name="Passwort" typ="password" bind:wert={passwort} autocomplete="current-password" />
     <button class="knopf breit" aria-disabled={laeuft}>{laeuft ? 'Einen Moment …' : 'Anmelden'}</button>
   </form>
