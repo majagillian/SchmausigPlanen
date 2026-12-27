@@ -23,7 +23,9 @@ npm run dev
 
 ## Supabase einrichten
 
-1. **Tabellen anlegen:** Öffne in Supabase den SQL Editor, füge den Inhalt von `supabase/migrations/20261227130000_grundschema.sql` ein und führe ihn einmal aus.
+Das Projekt ist schon eingerichtet: Die Schritte 1 und 2 sind erledigt. Sie sind nur nötig, wenn du ein neues Projekt anlegst.
+
+1. **Tabellen anlegen:** Öffne in Supabase den SQL Editor, füge den Inhalt von `supabase/migrations/20261227204555_grundschema.sql` ein und führe ihn einmal aus.
 2. **Schlüssel eintragen:** Kopiere den *publishable key* in `src/daten/konfiguration.js`. Der *secret key* gehört niemals in dieses Projekt.
 3. **Registrierung abschalten:** Verbiete in den Einstellungen unter Authentication neue Registrierungen. Sonst kann sich jeder selbst ein Konto anlegen.
 4. **Konten anlegen:** Lege unter Authentication > Users jede Person mit E-Mail-Adresse und eigenem Startpasswort an und bestätige die Adresse dabei automatisch. Bei der ersten Anmeldung wählt sie Namen und Passwort selbst.
