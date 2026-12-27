@@ -3,12 +3,12 @@
   import Symbol from '../komponenten/Symbol.svelte';
   import Zustand from '../komponenten/Zustand.svelte';
   import { datumLang, heute, mengeText, plural } from '../logik/format.js';
-  import { hatFreigegeben, ich, meineEvents, meinePositionen, person, positionenVon, wurdeErinnert } from '../daten/speicher.svelte.js';
+  import { besorgtSetzen, hatFreigegeben, ich, meineEvents, meinePositionen, person, positionenVon, wurdeErinnert } from '../daten/speicher.svelte.js';
 
   const kommende = $derived(meineEvents().filter((e) => e.datum >= heute()));
   const einladungen = $derived(meineEvents('eingeladen').filter((e) => e.datum >= heute()));
   const freigabeFehlt = $derived(kommende.filter((e) => e.status === 'freigabe' && !hatFreigegeben(e.id)));
-  const besorgungen = $derived(kommende.flatMap((e) => meinePositionen(e.id).map((p) => ({ ...p, original: p, event: e }))));
+  const besorgungen = $derived(kommende.flatMap((e) => meinePositionen(e.id).map((p) => ({ ...p, event: e }))));
   const offene = $derived(
     kommende.filter((e) => e.status === 'verteilung').map((event) => ({ event, anzahl: positionenVon(event.id).filter((p) => !p.verantwortlich).length })).filter((x) => x.anzahl)
   );
@@ -33,7 +33,7 @@
           <Symbol name="kalender" />
           <div class="inhalt">
             <p><strong>{person(e.organisator).name} lädt dich ein: {e.titel}</strong><br />{datumLang(e.datum)}</p>
-            <a class="knopf klein" href="#/beitreten/{e.einladung}">Einladung ansehen</a>
+            <a class="knopf klein" href="#/einladung/{e.id}">Einladung ansehen</a>
           </div>
         </div>
       {/each}
@@ -61,7 +61,7 @@
             {#each besorgungen as p (p.id)}
               <li>
                 <label>
-                  <input type="checkbox" checked={p.besorgt} onchange={(e) => (p.original.besorgt = e.target.checked)} />
+                  <input type="checkbox" checked={p.besorgt} onchange={(e) => besorgtSetzen(p, e.target.checked)} />
                   <span><strong class={{ fertig: p.besorgt }}>{p.name}, {mengeText(p.menge, p.einheit)}</strong><br />{p.besorgt ? 'Besorgt' : p.event.titel}</span>
                 </label>
               </li>

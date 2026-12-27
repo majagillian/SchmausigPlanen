@@ -11,7 +11,7 @@
     {#each dabei(event.id) as p (p.id)}
       {const anzahl = $derived(meinePositionen(event.id, p.id).length)}
       <li>
-        <button class="person" disabled={anzahl >= max} onclick={() => zuweisen(event, position, p.id) && schliessen()}>
+        <button class="person" disabled={anzahl >= max} onclick={async () => (await zuweisen(position, p.id)) && schliessen()}>
           <strong>{p.name}</strong><span>{anzahl} von {max}{anzahl >= max ? ', Limit erreicht' : ''}</span>
         </button>
       </li>

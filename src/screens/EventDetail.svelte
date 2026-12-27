@@ -13,7 +13,7 @@
   import { kalenderLaden } from '../logik/kalender.js';
   import { teilen } from '../logik/teilen.js';
   import { brauchtFreigabe, essensartName, kategorienFuer } from '../logik/richtwerte.js';
-  import { dabei, darfErgaenzen, eventHolen, eventLoeschen, freigabeStarten, freigeben, hatFreigegeben, istOrganisator, limit, meinePositionen, melden, mitgliedschaft, person, positionenVon, s } from '../daten/speicher.svelte.js';
+  import { dabei, darfErgaenzen, eventHolen, eventLoeschen, freigabeStarten, freigeben, hatFreigegeben, istOrganisator, limit, limitSetzen, meinePositionen, melden, mitgliedschaft, person, positionenVon, s } from '../daten/speicher.svelte.js';
   import { gehe } from '../router.svelte.js';
 
   let { teile } = $props();
@@ -87,7 +87,7 @@
       <section class="stapel eng mehr">
         <h2>Mehr</h2>
         <button class="knopf zweit" onclick={() => teilen(`${event.titel} am ${datumLang(event.datum)}, ${event.uhrzeit} Uhr. Hier geht es zur Liste:`, event)}><Symbol name="teilen" />Event teilen</button>
-        <button class="knopf zweit" onclick={() => { kalenderLaden(event); melden('Kalenderdatei erstellt. Öffne sie, um den Termin zu speichern. (In der Vorschau kann der Download gesperrt sein.)'); }}><Symbol name="kalender" />In den Kalender</button>
+        <button class="knopf zweit" onclick={() => { kalenderLaden(event); melden('Kalenderdatei erstellt. Öffne sie, um den Termin zu speichern.'); }}><Symbol name="kalender" />In den Kalender</button>
         <a class="knopf zweit" href="#/neu/{event.id}"><Symbol name="kopie" />Event kopieren</a>
         {#if orga}
           <a class="knopf zweit" href="#/event/{event.id}/bearbeiten"><Symbol name="stift" />Event bearbeiten</a>
@@ -133,12 +133,12 @@
       {#if event.status === 'entwurf' && orga}
         <div class="aktionsleiste">
           <p>{dabei(event.id).length < event.unterstuetzer ? `Erst ${dabei(event.id).length} von ${event.unterstuetzer} dabei. Am besten wartest du, bis alle beigetreten sind.` : 'Alle sind dabei. Ihr könnt loslegen.'}</p>
-          <button class="knopf" onclick={() => freigabeStarten(event) && scrollTo(0, 0)}>Freigabe starten</button>
+          <button class="knopf" onclick={async () => (await freigabeStarten(event)) && scrollTo(0, 0)}>Freigabe starten</button>
         </div>
       {:else if event.status === 'freigabe' && !hatFreigegeben(event.id)}
         <div class="aktionsleiste">
           <p>Passt die Liste für dich? Du kannst vorher noch etwas ergänzen.</p>
-          <button class="knopf" onclick={() => { freigeben(event); scrollTo(0, 0); }}><Symbol name="haken" />Liste freigeben</button>
+          <button class="knopf" onclick={async () => (await freigeben(event)) && scrollTo(0, 0)}><Symbol name="haken" />Liste freigeben</button>
         </div>
       {:else if event.status === 'verteilung' && liste.length}
         <div class="aktionsleiste"><LimitAnzeige anzahl={meine} {max} /></div>
@@ -153,8 +153,8 @@
       <div class="stapel">
         <p>So viele Positionen darf jede Person höchstens übernehmen. Schon übernommene bleiben bestehen.</p>
         <Zahlenwaehler name="Höchstens" bind:wert={limitWert} min={1} max={50} />
-        <button class="knopf breit" onclick={() => { event.limitManuell = limitWert; limitOffen = false; melden(`Das Limit ist jetzt ${limitWert}.`); }}>Speichern</button>
-        <button class="knopf schlicht breit" onclick={() => { event.limitManuell = null; limitOffen = false; melden('Das Limit wird wieder automatisch berechnet.'); }}>Automatisch berechnen</button>
+        <button class="knopf breit" onclick={async () => { if (await limitSetzen(event, limitWert)) limitOffen = false; }}>Speichern</button>
+        <button class="knopf schlicht breit" onclick={async () => { if (await limitSetzen(event, null)) limitOffen = false; }}>Automatisch berechnen</button>
       </div>
     </Dialog>
   {/if}
@@ -162,7 +162,7 @@
     <Dialog titel="Event löschen?" schliessen={() => (loeschenOffen = false)}>
       <div class="stapel">
         <p>„{event.titel}“ wird für alle gelöscht, mit der ganzen Liste. Das lässt sich nicht rückgängig machen.</p>
-        <button class="knopf breit" onclick={() => { const id = event.id; loeschenOffen = false; gehe('events'); eventLoeschen(id); melden('Event gelöscht.'); }}>Endgültig löschen</button>
+        <button class="knopf breit" onclick={async () => { if (await eventLoeschen(event.id)) gehe('events'); }}>Endgültig löschen</button>
         <button class="knopf zweit breit" onclick={() => (loeschenOffen = false)}>Behalten</button>
       </div>
     </Dialog>

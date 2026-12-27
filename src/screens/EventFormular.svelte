@@ -78,7 +78,8 @@
     }
     if (schritt < 3) return wechseln(schritt + 1);
     const daten = $state.snapshot(entwurf);
-    const id = eventSpeichern({ ...(bearbeiten && { id: vorlage.id }), ...daten, titel: daten.titel.trim(), ort: daten.ort.trim() });
+    const id = await eventSpeichern({ ...(bearbeiten && { id: vorlage.id }), ...daten, titel: daten.titel.trim(), ort: daten.ort.trim() });
+    if (!id) return;
     melden(bearbeiten ? 'Event gespeichert. Die Mengen sind neu berechnet.' : 'Event angelegt. Prüfe die Liste und lade deine Freunde ein.');
     gehe(`event/${id}`);
   }

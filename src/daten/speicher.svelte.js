@@ -1,57 +1,154 @@
-// Zentraler Speicher der App. Im Prototyp liegen alle Daten nur im Arbeitsspeicher.
-// In Phase 4 rufen dieselben Funktionen Supabase auf; die Screens bleiben gleich.
-import { beispieldaten } from './beispieldaten.js';
-import { neuBerechnen, leerePosition } from '../logik/mengen.js';
+// Zentraler Speicher der App: lädt Daten aus Supabase und führt alle Aktionen aus.
+// Die Regeln (Limit, Doppelbelegung, Freigabe) prüft die Datenbank, siehe supabase/migrations.
+import { eingerichtet, supabase } from './supabase.js';
+import { vorschlaege } from '../logik/mengen.js';
 import { limitFuer } from '../logik/limit.js';
 import { brauchtFreigabe } from '../logik/richtwerte.js';
 
-export const s = $state({
-  ...beispieldaten(),
-  ich: null, // Kennung der angemeldeten Person
-  meldung: null, // { text, art: 'ok' | 'fehler' }
-  demo: 'normal', // nur Prototyp: normal | laden | leer | fehler
-});
+const leereDaten = () => ({ personen: [], events: [], mitglieder: [], positionen: [], freigaben: [], erinnerungen: [] });
 
-let zaehler = 0;
-const neueId = () => `neu-${++zaehler}`;
-const zufallscode = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'[b % 56]).join('');
+export const s = $state({
+  ...leereDaten(),
+  ich: null, // Kennung der angemeldeten Person
+  email: '',
+  meldung: null, // { text, art: 'ok' | 'fehler' }
+  stand: 'start', // start | abgemeldet | laden | bereit | fehler
+  beschaeftigt: false, // gerade läuft eine Aktion
+  passwortAendern: false,
+});
 
 export function melden(text, art = 'ok') {
   s.meldung = { text, art };
 }
-// Regelverstoß: verständliche Meldung zeigen und abbrechen
-function ablehnen(text) {
-  melden(text, 'fehler');
-  return false;
+
+// ---------- Laden ----------
+// Macht aus Datenbank-Fehlern verständliche Sätze. P0001 sind unsere eigenen Meldungen aus der Datenbank.
+function fehlerText(fehler) {
+  if (fehler?.code === 'P0001') return fehler.message;
+  if (!navigator.onLine || /fetch|network/i.test(fehler?.message ?? '')) return 'Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.';
+  if (fehler?.code === 'PGRST301' || fehler?.code === 'PGRST303') return 'Deine Anmeldung ist abgelaufen. Melde dich bitte neu an.';
+  return 'Das hat nicht geklappt. Lade die Seite neu und versuche es noch einmal.';
 }
 
-export function zuruecksetzen() {
-  Object.assign(s, beispieldaten(), { demo: 'normal' });
-  melden('Beispieldaten zurückgesetzt.');
+let ladeNummer = 0;
+export async function datenLaden() {
+  const nummer = ++ladeNummer;
+  const lesen = async (tabelle, sortierung) => {
+    let abfrage = supabase.from(tabelle).select('*');
+    for (const spalte of sortierung ?? []) abfrage = abfrage.order(spalte);
+    const { data, error } = await abfrage;
+    if (error) throw error;
+    return data;
+  };
+  try {
+    const [profile, ernaehrung, events, eventErnaehrung, einladungen, mitglieder, positionen, freigaben, erinnerungen] = await Promise.all([
+      lesen('profile', ['name']), lesen('ernaehrungsprofile'), lesen('events', ['datum', 'uhrzeit']), lesen('event_ernaehrung', ['name']), lesen('einladungen'),
+      lesen('mitglieder'), lesen('positionen', ['reihenfolge', 'erstellt_am']), lesen('freigaben'), lesen('erinnerungen'),
+    ]);
+    if (nummer !== ladeNummer || !s.ich) return true; // inzwischen neu geladen oder abgemeldet
+
+    const paar = (x) => ({ eventId: x.event_id, personId: x.person_id });
+    s.personen = profile.map((p) => {
+      const e = ernaehrung.find((x) => x.person_id === p.id);
+      return { id: p.id, name: p.name, passwortGeaendert: p.passwort_geaendert, ernaehrung: e?.ernaehrung ?? 'alles', allergien: e?.allergien ?? [], einwilligung: Boolean(e) };
+    });
+    s.events = events.map((e) => {
+      const angaben = eventErnaehrung.filter((x) => x.event_id === e.id);
+      const anzahl = (name) => angaben.find((x) => x.typ === 'ernaehrung' && x.name === name)?.anzahl ?? 0;
+      return {
+        id: e.id, organisator: e.organisator, titel: e.titel, datum: e.datum, uhrzeit: e.uhrzeit.slice(0, 5), ort: e.ort, essensart: e.essensart,
+        gaeste: e.gaeste, unterstuetzer: e.unterstuetzer, kategorien: e.kategorien, status: e.status, limitManuell: e.limit_manuell,
+        ernaehrung: { vegetarisch: anzahl('vegetarisch'), vegan: anzahl('vegan'), pesketarisch: anzahl('pesketarisch') },
+        allergien: angaben.filter((x) => x.typ === 'allergie').map((x) => ({ name: x.name, anzahl: x.anzahl })),
+        einladung: einladungen.find((x) => x.event_id === e.id)?.code ?? null, // nur für den Organisator
+      };
+    });
+    s.mitglieder = mitglieder.map((m) => ({ ...paar(m), status: m.status }));
+    s.positionen = positionen.map((p) => ({
+      id: p.id, eventId: p.event_id, name: p.name, kategorie: p.kategorie, menge: Number(p.menge), einheit: p.einheit, kennzeichen: p.kennzeichen,
+      allergene: p.allergene, hinweis: p.hinweis, erstelltVon: p.erstellt_von, verantwortlich: p.verantwortlich, besorgt: p.besorgt,
+      mengeNeu: p.menge_neu, spaeterGeaendert: p.spaeter_geaendert,
+    }));
+    s.freigaben = freigaben.map(paar);
+    s.erinnerungen = erinnerungen.map(paar);
+    if (!ich()) throw new Error('Profil fehlt');
+    s.stand = 'bereit';
+    return true;
+  } catch (fehler) {
+    console.error(fehler);
+    // Beim stillen Aktualisieren die vorhandene Ansicht stehen lassen
+    if (nummer === ladeNummer && s.stand !== 'bereit') s.stand = 'fehler';
+    return false;
+  }
+}
+
+export function nochmalLaden() {
+  s.stand = 'laden';
+  datenLaden();
+}
+
+// Beim Start: gespeicherte Anmeldung prüfen und auf Änderungen reagieren
+export function starten() {
+  if (!eingerichtet) {
+    s.stand = 'abgemeldet';
+    return;
+  }
+  supabase.auth.onAuthStateChange((_, sitzung) => {
+    const id = sitzung?.user?.id ?? null;
+    if (id && id === s.ich) return;
+    Object.assign(s, leereDaten(), { ich: id, email: sitzung?.user?.email ?? '', stand: id ? 'laden' : 'abgemeldet', passwortAendern: false });
+    // Supabase wartet auf diese Funktion, deshalb das Laden erst danach starten
+    if (id) setTimeout(datenLaden);
+  });
+  // Änderungen der anderen nachladen: beim Zurückkehren und alle 30 Sekunden
+  const auffrischen = () => {
+    if (document.visibilityState === 'visible' && s.stand === 'bereit' && !s.beschaeftigt) datenLaden();
+  };
+  document.addEventListener('visibilitychange', auffrischen);
+  setInterval(auffrischen, 30000);
+}
+
+// Führt eine Datenbank-Funktion aus, lädt danach neu und meldet das Ergebnis.
+// Gibt bei Erfolg true oder den Rückgabewert zurück, sonst false.
+async function aktion(name, werte, erfolg) {
+  if (s.beschaeftigt) return false; // Doppelklick
+  s.beschaeftigt = true;
+  try {
+    const { data, error } = await supabase.rpc(name, werte);
+    if (error) {
+      melden(fehlerText(error), 'fehler');
+      await datenLaden();
+      return false;
+    }
+    await datenLaden();
+    if (erfolg) melden(typeof erfolg === 'function' ? erfolg() : erfolg);
+    return data || true;
+  } catch (fehler) {
+    melden(fehlerText(fehler), 'fehler');
+    return false;
+  } finally {
+    s.beschaeftigt = false;
+  }
 }
 
 // ---------- Lesen ----------
-export const person = (id) => s.personen.find((p) => p.id === id);
-export const ich = () => person(s.ich);
+export const person = (id) => s.personen.find((p) => p.id === id) ?? { id, name: 'Jemand', allergien: [], einwilligung: false };
+export const ich = () => s.personen.find((p) => p.id === s.ich);
 export const eventHolen = (id) => s.events.find((e) => e.id === id);
 export const mitgliedschaft = (eventId, personId = s.ich) => s.mitglieder.find((m) => m.eventId === eventId && m.personId === personId);
-export const dabei = (eventId) => s.mitglieder.filter((m) => m.eventId === eventId && m.status === 'dabei').map((m) => person(m.personId));
-export const eingeladen = (eventId) => s.mitglieder.filter((m) => m.eventId === eventId && m.status === 'eingeladen').map((m) => person(m.personId));
-export const positionenVon = (eventId) => (s.demo === 'leer' ? [] : s.positionen.filter((p) => p.eventId === eventId));
+const mitStatus = (eventId, status) =>
+  s.mitglieder.filter((m) => m.eventId === eventId && m.status === status).map((m) => person(m.personId)).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+export const dabei = (eventId) => mitStatus(eventId, 'dabei');
+export const eingeladen = (eventId) => mitStatus(eventId, 'eingeladen');
+export const positionenVon = (eventId) => s.positionen.filter((p) => p.eventId === eventId);
 export const meinePositionen = (eventId, personId = s.ich) => positionenVon(eventId).filter((p) => p.verantwortlich === personId);
 export const limit = (event) => limitFuer(event, positionenVon(event.id).length);
 export const istOrganisator = (event) => event.organisator === s.ich;
 export const hatFreigegeben = (eventId, personId = s.ich) => s.freigaben.some((f) => f.eventId === eventId && f.personId === personId);
 export const wurdeErinnert = (eventId, personId = s.ich) => s.erinnerungen.some((e) => e.eventId === eventId && e.personId === personId);
+export const meineEvents = (status = 'dabei') => s.events.filter((e) => mitgliedschaft(e.id)?.status === status);
 
-export function meineEvents(status = 'dabei') {
-  if (s.demo === 'leer') return [];
-  const ids = s.mitglieder.filter((m) => m.personId === s.ich && m.status === status).map((m) => m.eventId);
-  return s.events.filter((e) => ids.includes(e.id)).sort((a, b) => (a.datum + a.uhrzeit).localeCompare(b.datum + b.uhrzeit));
-}
-
-// Darf ich die Liste dieses Events ergänzen?
+// Darf ich die Liste dieses Events ergänzen? (Die Datenbank prüft das noch einmal.)
 export function darfErgaenzen(event) {
   if (istOrganisator(event)) return true;
   // Raclette und Grillen: nach der Freigabe ändert nur noch der Organisator
@@ -64,136 +161,85 @@ export function darfBearbeiten(event, position) {
 }
 
 // ---------- Konto ----------
-export function anmelden(email) {
-  const p = s.personen.find((x) => x.email === email.trim().toLowerCase());
-  if (!p) return false;
-  s.ich = p.id;
-  return true;
+// Gibt bei Erfolg '' zurück, sonst den Fehlertext
+export async function anmelden(email, passwort) {
+  if (!eingerichtet) return 'Die App ist noch nicht mit der Datenbank verbunden.';
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: passwort });
+  if (!error) return '';
+  if (error.code === 'invalid_credentials') return 'E-Mail-Adresse oder Passwort stimmt nicht. Prüfe beides und versuche es noch einmal.';
+  if (error.status === 429) return 'Zu viele Versuche. Warte ein paar Minuten und versuche es dann noch einmal.';
+  if (error.code === 'email_not_confirmed') return 'Dieses Konto ist noch nicht bestätigt. Sag der Person Bescheid, die es angelegt hat.';
+  return fehlerText(error);
 }
-export function abmelden() {
-  s.ich = null;
+export async function abmelden() {
+  // „local“ meldet nur dieses Gerät ab
+  await supabase.auth.signOut({ scope: 'local' });
 }
-export function profilSpeichern(aenderung) {
-  Object.assign(ich(), aenderung);
+export async function passwortSpeichern(passwort, name) {
+  const { error } = await supabase.auth.updateUser({ password: passwort });
+  if (error) {
+    if (error.code === 'same_password') return 'Das ist dein bisheriges Passwort. Wähle ein anderes.';
+    if (error.code === 'weak_password') return 'Das Passwort ist zu einfach. Nimm ein längeres mit Buchstaben und Zahlen.';
+    if (error.code === 'reauthentication_needed') return 'Melde dich ab und neu an. Ändere danach das Passwort.';
+    return fehlerText(error);
+  }
+  const ok = await aktion('erste_anmeldung_abschliessen', { p_name: name }, 'Dein Passwort ist gespeichert.');
+  if (ok) s.passwortAendern = false;
+  return ok ? '' : 'Dein Passwort ist geändert, aber dein Name wurde nicht gespeichert. Versuche es noch einmal mit einem anderen Passwort oder melde dich neu an.';
 }
+export const profilSpeichern = (p, erfolg) =>
+  aktion('profil_speichern', { p_name: p.name, p_ernaehrung: p.ernaehrung, p_allergien: $state.snapshot(p.allergien), p_einwilligung: p.einwilligung }, erfolg);
 
 // ---------- Event ----------
-export function eventSpeichern(entwurf) {
-  let event = entwurf.id && eventHolen(entwurf.id);
-  if (event) {
-    const artGewechselt = event.essensart !== entwurf.essensart;
-    Object.assign(event, entwurf);
-    if (artGewechselt) {
-      event.status = brauchtFreigabe(event.essensart) ? 'entwurf' : 'verteilung';
-      event.geloescht = [];
-      s.freigaben = s.freigaben.filter((f) => f.eventId !== event.id);
-    }
-  } else {
-    const id = neueId();
-    s.events.push({
-      ...entwurf, id, organisator: s.ich, limitManuell: null, geloescht: [], einladung: zufallscode(),
-      status: brauchtFreigabe(entwurf.essensart) ? 'entwurf' : 'verteilung',
-    });
-    s.mitglieder.push({ eventId: id, personId: s.ich, status: 'dabei' });
-    event = eventHolen(id);
-  }
-  vorschlaegeAktualisieren(event);
-  return event.id;
+export async function eventSpeichern(entwurf) {
+  const daten = {
+    titel: entwurf.titel, datum: entwurf.datum, uhrzeit: entwurf.uhrzeit, ort: entwurf.ort, essensart: entwurf.essensart, gaeste: entwurf.gaeste,
+    unterstuetzer: entwurf.unterstuetzer, kategorien: entwurf.kategorien,
+    ernaehrung: [
+      ...Object.entries(entwurf.ernaehrung).map(([name, anzahl]) => ({ typ: 'ernaehrung', name, anzahl })),
+      ...entwurf.allergien.map((a) => ({ typ: 'allergie', name: a.name, anzahl: a.anzahl })),
+    ],
+  };
+  // Die Mengen berechnet die App aus src/logik/richtwerte.js, den Abgleich macht die Datenbank
+  return aktion('event_speichern', { p_event: entwurf.id ?? null, p_daten: daten, p_vorschlaege: vorschlaege(entwurf) });
 }
-
-export function vorschlaegeAktualisieren(event) {
-  const eigene = s.positionen.filter((p) => p.eventId === event.id);
-  s.positionen = [...s.positionen.filter((p) => p.eventId !== event.id), ...neuBerechnen($state.snapshot(event), eigene, neueId)];
-}
-
-export function eventLoeschen(id) {
-  for (const liste of ['positionen', 'mitglieder', 'freigaben', 'erinnerungen']) s[liste] = s[liste].filter((x) => x.eventId !== id);
-  s.events = s.events.filter((e) => e.id !== id);
-}
+export const eventLoeschen = (id) => aktion('event_loeschen', { p_event: id }, 'Event gelöscht.');
+export const limitSetzen = (event, wert) =>
+  aktion('limit_setzen', { p_event: event.id, p_limit: wert }, wert ? `Das Limit ist jetzt ${wert}.` : 'Das Limit wird wieder automatisch berechnet.');
 
 // ---------- Einladung ----------
-export function einladen(eventId, personIds) {
-  for (const personId of personIds) if (!mitgliedschaft(eventId, personId)) s.mitglieder.push({ eventId, personId, status: 'eingeladen' });
-  melden(personIds.length === 1 ? `${person(personIds[0]).name} ist eingeladen.` : `${personIds.length} Personen sind eingeladen.`);
+export const einladen = (eventId, personIds) =>
+  aktion('personen_einladen', { p_event: eventId, p_personen: personIds }, personIds.length === 1 ? `${person(personIds[0]).name} ist eingeladen.` : `${personIds.length} Personen sind eingeladen.`);
+export const linkErneuern = (event) => aktion('link_erneuern', { p_event: event.id }, 'Neuer Link erstellt. Der alte Link funktioniert nicht mehr.');
+// ziel ist { p_code } bei einem Link oder { p_event } bei einer persönlichen Einladung
+export async function einladungAnsehen(ziel) {
+  const { data, error } = await supabase.rpc('einladung_ansehen', ziel);
+  if (error) throw error;
+  return data;
 }
-export function beitreten(eventId) {
-  const m = mitgliedschaft(eventId);
-  if (m) m.status = 'dabei';
-  else s.mitglieder.push({ eventId, personId: s.ich, status: 'dabei' });
-  melden('Du bist dabei. Schön!');
-}
-export function absagen(eventId) {
-  s.mitglieder = s.mitglieder.filter((m) => !(m.eventId === eventId && m.personId === s.ich));
-  melden('Einladung abgelehnt.');
-}
-export function linkErneuern(event) {
-  event.einladung = zufallscode();
-  melden('Neuer Link erstellt. Der alte Link funktioniert nicht mehr.');
-}
+export const beitreten = (ziel) => aktion('beitreten', ziel, 'Du bist dabei. Schön!');
+export const absagen = (eventId) => aktion('einladung_ablehnen', { p_event: eventId }, 'Einladung abgelehnt.');
 
 // ---------- Freigabe (Raclette und Grillen) ----------
-export function freigabeStarten(event) {
-  if (dabei(event.id).length < 2) return ablehnen('Noch ist niemand außer dir dabei. Lade zuerst Unterstützer:innen ein.');
-  if (!positionenVon(event.id).length) return ablehnen('Die Liste ist leer. Füge zuerst eine Position hinzu.');
-  event.status = 'freigabe';
-  freigeben(event); // wer die Freigabe startet, hat die Liste geprüft
-  melden('Freigabe gestartet. Alle können die Liste jetzt prüfen.');
-  return true;
-}
-export function freigeben(event) {
-  if (!hatFreigegeben(event.id)) s.freigaben.push({ eventId: event.id, personId: s.ich });
-  s.erinnerungen = s.erinnerungen.filter((e) => !(e.eventId === event.id && e.personId === s.ich));
-  if (dabei(event.id).every((p) => hatFreigegeben(event.id, p.id))) {
-    event.status = 'verteilung';
-    melden('Alle haben freigegeben. Ihr könnt jetzt Besorgungen übernehmen.');
-  } else melden('Danke, du hast die Liste freigegeben.');
-}
-export function erinnern(event, personId) {
-  if (!wurdeErinnert(event.id, personId)) s.erinnerungen.push({ eventId: event.id, personId });
-  melden(`${person(personId).name} sieht die Erinnerung beim nächsten Öffnen der App.`);
-}
+const freigabeMeldung = (id) => () =>
+  eventHolen(id)?.status === 'verteilung' ? 'Alle haben freigegeben. Ihr könnt jetzt Besorgungen übernehmen.' : 'Danke, du hast die Liste freigegeben.';
+export const freigabeStarten = (event) => aktion('freigabe_starten', { p_event: event.id }, 'Freigabe gestartet. Alle können die Liste jetzt prüfen.');
+export const freigeben = (event) => aktion('liste_freigeben', { p_event: event.id }, freigabeMeldung(event.id));
+export const erinnern = (event, personId) =>
+  aktion('erinnern', { p_event: event.id, p_person: personId }, `${person(personId).name} sieht die Erinnerung beim nächsten Öffnen der App.`);
 
 // ---------- Positionen ----------
-export function positionSpeichern(event, daten) {
-  const spaeter = brauchtFreigabe(event.essensart) && event.status === 'verteilung';
-  const p = daten.id && s.positionen.find((x) => x.id === daten.id);
-  if (p) Object.assign(p, daten, { manuell: true, spaeterGeaendert: spaeter, mengeNeu: Boolean(p.verantwortlich) && p.verantwortlich !== s.ich });
-  else s.positionen.push({ ...leerePosition(event.id), ...daten, id: neueId(), manuell: true, erstelltVon: s.ich, spaeterGeaendert: spaeter });
-  melden(p ? 'Änderung gespeichert.' : `„${daten.name}“ steht jetzt auf der Liste.`);
-}
-export function positionLoeschen(event, position) {
-  if (position.schluessel) event.geloescht.push(position.schluessel);
-  s.positionen = s.positionen.filter((p) => p.id !== position.id);
-  melden(`„${position.name}“ wurde gelöscht.`);
-}
-
-// Gemeinsame Prüfung für Übernehmen und Zuweisen (in Phase 4 zusätzlich in der Datenbank)
-function vergeben(event, position, personId) {
-  if (event.status !== 'verteilung') return ablehnen('Die Liste ist noch nicht von allen freigegeben.');
-  if (position.verantwortlich) return ablehnen(`„${position.name}“ hat schon ${person(position.verantwortlich).name} übernommen. Wähle eine andere Position.`);
-  const max = limit(event);
-  if (meinePositionen(event.id, personId).length >= max) {
-    return ablehnen(
-      personId === s.ich
-        ? `Du hast schon ${max} von ${max} ausgewählt. Trage dich zuerst bei einer anderen Position aus.`
-        : `${person(personId).name} hat schon ${max} von ${max}. Wähle jemand anderen oder erhöhe das Limit.`
-    );
-  }
-  position.verantwortlich = personId;
-  return true;
-}
-export function uebernehmen(event, position) {
-  if (vergeben(event, position, s.ich)) melden(`Du bringst „${position.name}“ mit.`);
-}
-export function zuweisen(event, position, personId) {
-  const ok = vergeben(event, position, personId);
-  if (ok) melden(`${person(personId).name} bringt „${position.name}“ mit.`);
-  return ok;
-}
-export function austragen(position) {
-  Object.assign(position, { verantwortlich: null, besorgt: false, mengeNeu: false });
-  melden(`„${position.name}“ ist wieder offen.`);
-}
+export const positionSpeichern = (event, p) =>
+  aktion(
+    'position_speichern',
+    { p_event: event.id, p_position: p.id ?? null, p_name: p.name, p_kategorie: p.kategorie, p_menge: p.menge, p_einheit: p.einheit, p_kennzeichen: p.kennzeichen, p_allergene: p.allergene },
+    p.id ? 'Änderung gespeichert.' : `„${p.name}“ steht jetzt auf der Liste.`
+  );
+export const positionLoeschen = (p) => aktion('position_loeschen', { p_position: p.id }, `„${p.name}“ wurde gelöscht.`);
+export const uebernehmen = (p) => aktion('position_uebernehmen', { p_position: p.id }, `Du bringst „${p.name}“ mit.`);
+export const zuweisen = (p, personId) => aktion('position_zuweisen', { p_position: p.id, p_person: personId }, `${person(personId).name} bringt „${p.name}“ mit.`);
+export const austragen = (p) => aktion('position_austragen', { p_position: p.id }, `„${p.name}“ ist wieder offen.`);
+export const besorgtSetzen = (p, besorgt) => aktion('position_besorgt', { p_position: p.id, p_besorgt: besorgt }, besorgt ? `„${p.name}“ ist abgehakt.` : `„${p.name}“ ist nicht mehr abgehakt.`);
 
 // ---------- Ernährung abgleichen ----------
 // Zählt die Profilangaben der Beigetretenen und vergleicht sie mit den Zahlen des Organisators
@@ -211,15 +257,11 @@ export function abweichungen(event) {
   }
   return liste;
 }
-export function abweichungenUebernehmen(event) {
+export async function abweichungenUebernehmen(event) {
+  const neu = $state.snapshot(event);
   for (const a of abweichungen(event)) {
-    if (a.typ === 'ernaehrung') event.ernaehrung[a.name] = a.ist;
-    else {
-      const vorhanden = event.allergien.find((x) => x.name === a.name);
-      if (vorhanden) vorhanden.anzahl = a.ist;
-      else event.allergien.push({ name: a.name, anzahl: a.ist });
-    }
+    if (a.typ === 'ernaehrung') neu.ernaehrung[a.name] = a.ist;
+    else neu.allergien = [...neu.allergien.filter((x) => x.name !== a.name), { name: a.name, anzahl: a.ist }];
   }
-  vorschlaegeAktualisieren(event);
-  melden('Zahlen übernommen und Mengen neu berechnet.');
+  if (await eventSpeichern(neu)) melden('Zahlen übernommen und Mengen neu berechnet.');
 }

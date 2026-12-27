@@ -3,14 +3,12 @@
   import Eingabefeld from '../komponenten/Eingabefeld.svelte';
   import Symbol from '../komponenten/Symbol.svelte';
   import { ALLERGIEN, ERNAEHRUNGSWEISEN } from '../logik/richtwerte.js';
-  import { abmelden, ich, melden, profilSpeichern, s } from '../daten/speicher.svelte.js';
-  import { gehe } from '../router.svelte.js';
+  import { abmelden, ich, profilSpeichern, s } from '../daten/speicher.svelte.js';
 
-  const leer = s.demo === 'leer';
   let name = $state(ich().name);
-  let ernaehrung = $state(leer ? 'alles' : ich().ernaehrung);
-  let allergien = $state(leer ? [] : [...ich().allergien]);
-  let einwilligung = $state(leer ? false : ich().einwilligung);
+  let ernaehrung = $state(ich().ernaehrung);
+  let allergien = $state([...ich().allergien]);
+  let einwilligung = $state(ich().einwilligung);
   let fehler = $state({});
 
   function speichern(e) {
@@ -20,15 +18,13 @@
       einwilligung: !einwilligung && (ernaehrung !== 'alles' || allergien.length) ? 'Setze den Haken, damit wir deine Angaben speichern dürfen.' : '',
     };
     if (fehler.name || fehler.einwilligung) return;
-    profilSpeichern({ name: name.trim(), ernaehrung, allergien: [...allergien], einwilligung });
-    melden('Dein Profil ist gespeichert.');
+    profilSpeichern({ name: name.trim(), ernaehrung, allergien: [...allergien], einwilligung }, 'Dein Profil ist gespeichert.');
   }
   function angabenLoeschen() {
     ernaehrung = 'alles';
     allergien = [];
     einwilligung = false;
-    profilSpeichern({ ernaehrung, allergien: [], einwilligung });
-    melden('Deine Angaben zu Ernährung und Allergien sind gelöscht.');
+    profilSpeichern({ name: ich().name, ernaehrung, allergien, einwilligung }, 'Deine Angaben zu Ernährung und Allergien sind gelöscht.');
   }
 </script>
 
@@ -36,7 +32,7 @@
   <h1>Dein Profil</h1>
   <form class="stapel weit" onsubmit={speichern} novalidate>
     <Eingabefeld name="Name" bind:wert={name} fehler={fehler.name} hilfe="So sehen dich deine Freunde" autocomplete="given-name" />
-    {#if !ich().einwilligung || leer}
+    {#if !ich().einwilligung}
       <p class="hinweis"><Symbol name="info" /><span>Du hast noch nichts zu deiner Ernährung angegeben. Die Angaben sind freiwillig und helfen beim Planen.</span></p>
     {/if}
     <Chips titel="Wie ernährst du dich?" optionen={ERNAEHRUNGSWEISEN} bind:wert={ernaehrung} einzeln />
@@ -56,10 +52,10 @@
   <section class="stapel eng">
     <h2>Konto</h2>
     <div class="karte stapel">
-      <p><span class="leise">Angemeldet als</span><br /><strong>{ich().email}</strong></p>
+      <p><span class="leise">Angemeldet als</span><br /><strong>{s.email}</strong></p>
       <div class="reihe">
-        <button class="knopf zweit" onclick={() => profilSpeichern({ passwortGeaendert: false })}>Passwort ändern</button>
-        <button class="knopf zweit" onclick={() => { abmelden(); gehe('login'); }}>Abmelden</button>
+        <button class="knopf zweit" onclick={() => (s.passwortAendern = true)}>Passwort ändern</button>
+        <button class="knopf zweit" onclick={abmelden}>Abmelden</button>
       </div>
     </div>
   </section>

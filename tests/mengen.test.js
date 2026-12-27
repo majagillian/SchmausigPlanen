@@ -1,6 +1,6 @@
 // Erste Tests für Mengen und Limit; weitere folgen in Phase 5
 import { describe, expect, it } from 'vitest';
-import { aufteilen, neuBerechnen, vorschlaege } from '../src/logik/mengen.js';
+import { aufteilen, vorschlaege } from '../src/logik/mengen.js';
 import { limitBerechnen, limitFuer } from '../src/logik/limit.js';
 import { RICHTWERTE, kategorienFuer } from '../src/logik/richtwerte.js';
 
@@ -9,8 +9,6 @@ const event = (mehr = {}) => ({
   ernaehrung: { vegetarisch: 0, vegan: 1, pesketarisch: 0 }, geloescht: [], limitManuell: null, ...mehr,
 });
 const finde = (liste, schluessel) => liste.find((p) => p.schluessel === schluessel);
-let n = 0;
-const id = () => `id${++n}`;
 
 describe('Mengen', () => {
   it('schlägt bei Raclette immer Raclettekäse und Gouda vor', () => {
@@ -33,26 +31,6 @@ describe('Mengen', () => {
   });
   it('vergibt jeden Schlüssel nur einmal', () => {
     for (const liste of Object.values(RICHTWERTE)) expect(new Set(liste.map((r) => r.schluessel)).size).toBe(liste.length);
-  });
-});
-
-describe('Neuberechnung', () => {
-  it('behält manuell geänderte, eigene und übernommene Positionen', () => {
-    const e = event();
-    const alt = neuBerechnen(e, [], id);
-    Object.assign(finde(alt, 'gouda-1'), { manuell: true, menge: 999 });
-    finde(alt, 'raclettekaese-1').verantwortlich = 'tom';
-    finde(alt, 'tofu-1').verantwortlich = 'anna';
-    alt.push({ id: 'eigen', schluessel: null, name: 'Feigensenf' });
-    const neu = neuBerechnen(event({ gaeste: 13, ernaehrung: { vegetarisch: 0, vegan: 0, pesketarisch: 0 } }), alt, id);
-    expect(finde(neu, 'gouda-1').menge).toBe(999);
-    expect(finde(neu, 'raclettekaese-1')).toMatchObject({ menge: 1800, mengeNeu: true, verantwortlich: 'tom' });
-    expect(finde(neu, 'tofu-1')).toBeTruthy();
-    expect(finde(neu, 'veganerkaese-1')).toBeUndefined();
-    expect(neu.some((p) => p.id === 'eigen')).toBe(true);
-  });
-  it('bringt gelöschte Vorschläge nicht zurück', () => {
-    expect(finde(neuBerechnen(event({ geloescht: ['tofu-1'] }), [], id), 'tofu-1')).toBeUndefined();
   });
 });
 

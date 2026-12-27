@@ -2,7 +2,7 @@
   // Handy: Tab-Leiste unten. Ab 700 px Breite: Hamburger-Menü oben.
   import Symbol from './Symbol.svelte';
   import { abmelden, ich } from '../daten/speicher.svelte.js';
-  import { gehe, route } from '../router.svelte.js';
+  import { route } from '../router.svelte.js';
 
   const punkte = [
     { ziel: 'start', name: 'Start', symbol: 'start' },
@@ -34,7 +34,7 @@
       {#each punkte as p}
         <a href="#/{p.ziel}" aria-current={aktiv === p.ziel ? 'page' : undefined} onclick={() => (offen = false)}><Symbol name={p.symbol} />{p.name}</a>
       {/each}
-      <button onclick={() => { offen = false; abmelden(); gehe('login'); }}><Symbol name="zurueck" />Abmelden</button>
+      <button onclick={abmelden}><Symbol name="zurueck" />Abmelden</button>
     </nav>
   {/if}
 </header>

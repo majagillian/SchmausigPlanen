@@ -17,7 +17,7 @@
   let allergene = $state([...(position?.allergene ?? [])]);
   let fehler = $state({});
 
-  function speichern(e) {
+  async function speichern(e) {
     e.preventDefault();
     const zahl = Number(menge.trim().replace(',', '.'));
     fehler = {
@@ -25,12 +25,12 @@
       menge: zahl > 0 ? '' : 'Die Menge passt nicht. Trage eine Zahl größer als 0 ein.',
     };
     if (fehler.name || fehler.menge) return;
-    positionSpeichern(event, {
+    const ok = await positionSpeichern(event, {
       ...(position && { id: position.id }),
       name: name.trim(), kategorie, menge: einheit === 'kg' ? zahl * 1000 : zahl, einheit: einheit === 'kg' ? 'g' : einheit,
       kennzeichen, allergene: [...allergene],
     });
-    schliessen();
+    if (ok) schliessen();
   }
 </script>
 
@@ -68,7 +68,7 @@
     </details>
     <button class="knopf breit">Speichern</button>
     {#if position}
-      <button type="button" class="knopf schlicht breit" onclick={() => { positionLoeschen(event, position); schliessen(); }}>Position löschen</button>
+      <button type="button" class="knopf schlicht breit" onclick={async () => (await positionLoeschen(position)) && schliessen()}>Position löschen</button>
     {/if}
   </form>
 </Dialog>

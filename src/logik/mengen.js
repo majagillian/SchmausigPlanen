@@ -48,27 +48,4 @@ export function vorschlaege(event) {
     });
 }
 
-// Gleicht vorhandene Positionen mit neuen Vorschlägen ab:
-// - selbst ergänzte und manuell geänderte Positionen bleiben unverändert
-// - übernommene Positionen werden nie gelöscht, eine neue Menge wird markiert
-// - vom Organisator gelöschte Vorschläge kommen nicht zurück
-export function neuBerechnen(event, positionen, neueId) {
-  const neu = vorschlaege(event).filter((v) => !(event.geloescht ?? []).includes(v.schluessel));
-  const alt = new Map(positionen.filter((p) => p.schluessel).map((p) => [p.schluessel, p]));
-  const ergebnis = neu.map((v) => {
-    const p = alt.get(v.schluessel);
-    alt.delete(v.schluessel);
-    if (!p) return { ...leerePosition(event.id), ...v, id: neueId() };
-    if (p.manuell) return p;
-    const mengeNeu = p.mengeNeu || (Boolean(p.verantwortlich) && p.menge !== v.menge);
-    return { ...p, ...v, mengeNeu };
-  });
-  const uebrig = [...alt.values()].filter((p) => p.manuell || p.verantwortlich);
-  return [...ergebnis, ...uebrig, ...positionen.filter((p) => !p.schluessel)];
-}
-
-export const leerePosition = (eventId) => ({
-  id: '', eventId, schluessel: null, name: '', kategorie: 'zutaten', menge: 1, einheit: 'Stück',
-  kennzeichen: '', allergene: [], hinweis: '', manuell: false, erstelltVon: null,
-  verantwortlich: null, besorgt: false, mengeNeu: false, spaeterGeaendert: false,
-});
+// Der Abgleich mit vorhandenen Positionen passiert in der Datenbank (Funktion event_speichern)

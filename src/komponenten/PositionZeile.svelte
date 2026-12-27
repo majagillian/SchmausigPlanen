@@ -1,7 +1,7 @@
 <script>
   import Symbol from './Symbol.svelte';
   import { mengeText } from '../logik/format.js';
-  import { austragen, darfBearbeiten, istOrganisator, person, s, uebernehmen } from '../daten/speicher.svelte.js';
+  import { austragen, besorgtSetzen, darfBearbeiten, istOrganisator, person, s, uebernehmen } from '../daten/speicher.svelte.js';
 
   let { event, position: p, bearbeiten, zuweisen } = $props();
   const meine = $derived(p.verantwortlich === s.ich);
@@ -43,10 +43,10 @@
       <div class="reihe">
         {#if !p.verantwortlich}
           {#if istOrganisator(event)}<button class="knopf klein schlicht" onclick={() => zuweisen(p)} aria-label="{p.name} zuweisen">Zuweisen</button>{/if}
-          <button class="knopf klein" onclick={() => uebernehmen(event, p)} aria-label="{p.name} übernehmen">Übernehmen</button>
+          <button class="knopf klein" onclick={() => uebernehmen(p)} aria-label="{p.name} übernehmen">Übernehmen</button>
         {:else if meine}
           {#if !p.besorgt}<button class="knopf klein schlicht" onclick={() => austragen(p)} aria-label="Bei {p.name} austragen">Austragen</button>{/if}
-          <label class="chip"><input type="checkbox" checked={p.besorgt} onchange={(e) => { p.besorgt = e.target.checked; p.mengeNeu = false; }} aria-label="{p.name} besorgt" /><span class="haken"><Symbol name="haken" groesse={18} /></span>Besorgt</label>
+          <label class="chip"><input type="checkbox" checked={p.besorgt} onchange={(e) => besorgtSetzen(p, e.target.checked)} aria-label="{p.name} besorgt" /><span class="haken"><Symbol name="haken" groesse={18} /></span>Besorgt</label>
         {:else if istOrganisator(event) && !p.besorgt}
           <button class="knopf klein schlicht" onclick={() => austragen(p)} aria-label="{person(p.verantwortlich).name} bei {p.name} austragen">Austragen</button>
         {/if}

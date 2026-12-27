@@ -3,14 +3,22 @@
   import Symbol from '../komponenten/Symbol.svelte';
   import { anmelden } from '../daten/speicher.svelte.js';
   let { einladung = false } = $props();
-  let email = $state('lena@example.org');
-  let passwort = $state('beispiel');
+  let email = $state('');
+  let passwort = $state('');
   let fehler = $state('');
+  let laeuft = $state(false);
 
-  function absenden(e) {
+  async function absenden(e) {
     e.preventDefault();
-    if (!email.trim() || !passwort) fehler = 'Es fehlt etwas. Trage E-Mail-Adresse und Passwort ein.';
-    else if (!anmelden(email)) fehler = 'E-Mail-Adresse oder Passwort stimmt nicht. Prüfe beides und versuche es noch einmal.';
+    if (laeuft) return;
+    fehler = '';
+    if (!email.trim() || !passwort) {
+      fehler = 'Es fehlt etwas. Trage E-Mail-Adresse und Passwort ein.';
+      return;
+    }
+    laeuft = true;
+    fehler = await anmelden(email, passwort);
+    laeuft = false;
   }
 </script>
 
@@ -22,14 +30,11 @@
   </div>
   <form class="karte stapel" onsubmit={absenden} novalidate>
     {#if fehler}<p class="hinweis" role="alert"><Symbol name="warnung" /><span>{fehler}</span></p>{/if}
-    <Eingabefeld name="E-Mail-Adresse" typ="email" bind:wert={email} autocomplete="username" />
+    <Eingabefeld name="E-Mail-Adresse" typ="email" bind:wert={email} autocomplete="username" autocapitalize="none" />
     <Eingabefeld name="Passwort" typ="password" bind:wert={passwort} autocomplete="current-password" />
-    <button class="knopf breit">Anmelden</button>
+    <button class="knopf breit" aria-disabled={laeuft}>{laeuft ? 'Einen Moment …' : 'Anmelden'}</button>
   </form>
-  <div class="stapel eng">
-    <p><strong>Noch kein Konto oder Passwort vergessen?</strong> Frag die Person, die dich eingeladen hat.</p>
-    <p class="leise">Prototyp: Das Passwort wird nicht geprüft. Gib hier kein echtes ein. Erste Anmeldung ansehen: jonas@example.org</p>
-  </div>
+  <p><strong>Noch kein Konto oder Passwort vergessen?</strong> Frag die Person, die dich eingeladen hat.</p>
 </div>
 
 <style>

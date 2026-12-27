@@ -79,7 +79,7 @@
 {#if auswahlOffen}
   <Dialog titel="Wen möchtest du einladen?" schliessen={() => (auswahlOffen = false)}>
     {#if frei.length}
-      <form class="stapel" onsubmit={(e) => { e.preventDefault(); einladen(event.id, [...auswahl]); auswahlOffen = false; }}>
+      <form class="stapel" onsubmit={async (e) => { e.preventDefault(); if (await einladen(event.id, [...auswahl])) auswahlOffen = false; }}>
         <p>Diese Personen haben schon ein Konto.</p>
         <div class="chips">
           {#each frei as p (p.id)}

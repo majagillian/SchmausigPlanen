@@ -2,7 +2,7 @@
 
 Web-App, mit der Freunde das Essen für ein gemeinsames Event planen und die Besorgungen fair aufteilen.
 
-**Stand: Phase 3, klickbarer Prototyp.** Alle Daten sind Beispiele und liegen nur im Arbeitsspeicher. Beim Neuladen ist alles wieder auf Anfang.
+**Stand: Phase 4, MVP mit Supabase.** Der klickbare Prototyp mit Beispieldaten steckt im ersten Commit.
 
 ## Starten
 
@@ -18,17 +18,22 @@ npm run dev
 | Befehl | Wirkung |
 |---|---|
 | `npm run dev` | Startet die App zum Entwickeln |
-| `npm test` | Prüft Mengen, Neuberechnung und Limit |
+| `npm test` | Prüft Mengen und Limit |
 | `npm run build` | Erstellt die fertige App im Ordner `dist` |
-| `npm run build:einzeldatei` | Erstellt die App als eine einzige HTML-Datei |
 
-## Anmelden im Prototyp
+## Supabase einrichten
 
-Das Passwort wird nicht geprüft. Gib kein echtes ein.
+1. **Tabellen anlegen:** Öffne in Supabase den SQL Editor, füge den Inhalt von `supabase/migrations/20261227130000_grundschema.sql` ein und führe ihn einmal aus.
+2. **Schlüssel eintragen:** Kopiere den *publishable key* in `src/daten/konfiguration.js`. Der *secret key* gehört niemals in dieses Projekt.
+3. **Registrierung abschalten:** Verbiete in den Einstellungen unter Authentication neue Registrierungen. Sonst kann sich jeder selbst ein Konto anlegen.
+4. **Konten anlegen:** Lege unter Authentication > Users jede Person mit E-Mail-Adresse und eigenem Startpasswort an und bestätige die Adresse dabei automatisch. Bei der ersten Anmeldung wählt sie Namen und Passwort selbst.
 
-- `lena@example.org`: organisiert zwei Events
-- `tom@example.org`: Unterstützer, seine Freigabe fehlt noch
-- `jonas@example.org`: erste Anmeldung mit neuem Passwort
+## So sind die Daten geschützt
+
+- Die App darf Tabellen nur lesen, und nur die Zeilen, die Row Level Security erlaubt.
+- Alle Änderungen laufen über Datenbank-Funktionen. Sie prüfen Limit, Doppelbelegung und Freigabe.
+- Allergien und Ernährung mit Namen sieht nur die Person selbst und der Organisator eines Events, dem sie beigetreten ist.
+- Namen aller Konten sehen alle Angemeldeten, damit man Personen einladen kann.
 
 ## Dateistruktur
 
@@ -51,7 +56,9 @@ src/
     kalender.js            Kalenderdatei
     teilen.js              Teilen und Kopieren
   daten/
-    speicher.svelte.js     alle Aktionen und Regeln, ab Phase 4 mit Supabase
-    beispieldaten.js       Beispieldaten, entfällt in Phase 4
+    konfiguration.js       Adresse und öffentlicher Schlüssel von Supabase
+    supabase.js            Verbindung zu Supabase
+    speicher.svelte.js     lädt Daten und führt alle Aktionen aus
+supabase/migrations/       Tabellen, Zugriffsregeln und Funktionen
 tests/                     automatische Tests
 ```
